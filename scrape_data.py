@@ -38,7 +38,6 @@ def scrape_team_data(start: int = 2015, end: int = 2025):
                 # team miscellaneous stats (tov%, etc)
                 team_misc_stats = get_team_misc(team, season, data_format="TOTALS")
 
-
                 # Convert to DataFrame if they are Series
                 if isinstance(team_stats, pd.Series):
                     team_stats_df = team_stats.to_frame().T
@@ -164,25 +163,73 @@ def load_player_data():
         conn = sqlite3.connect('nba_data.db')
 
         # Read CSV
-        all_player_data = pd.read_csv('all_player_data.csv')
+        all_player_data = pd.read_csv('all_player_data.csv', encoding='utf-8')
 
-        # Drop unwanted columns (don't use inplace=True with assignment)
+
+        # Drop unwanted columns
         all_player_data = all_player_data.drop(['Awards', 'Player-addition'], axis=1, errors='ignore')
 
-        # Rename columns to match your table schema (snake_case)
-        all_player_data.columns = all_player_data.columns.str.lower().str.replace('%', '_pct').str.replace('3',
-                                                                                                           'three_').str.replace(
-            '2', 'two_')
 
-        # Load into database - pandas will auto-create the table with correct schema
+        # Rename columns to match table
+        all_player_data.columns = all_player_data.columns.str.lower().str.replace('%', '_pct').str.replace('3', 'three_').str.replace('2', 'two_')
+
+
+        # Load into database
         all_player_data.to_sql('player_data', conn, if_exists='replace', index=False)
+
 
         print(f"Successfully loaded {len(all_player_data)} rows into player_data table")
 
         conn.close()
-
     except Exception as e:
         print(f"Error occurred when loading data: {e}")
+
+def load_player_adv_data():
+    try:
+        conn = sqlite3.connect('nba_data.db')
+
+        # Read CSV
+        all_player_advanced = pd.read_csv('all_players_advanced.csv', encoding='utf-8')
+
+        # Drop unwanted columns
+        all_player_advanced = all_player_advanced.drop('Awards', axis=1, errors='ignore')
+
+        # Rename columns to match table
+        all_player_advanced.columns = all_player_advanced.columns.str.lower().str.replace('%', '_pct').str.replace(
+                '3', 'three_').str.replace('2', 'two_')
+
+        # Load into database
+        all_player_advanced.to_sql('player_advanced', conn, if_exists='replace', index=False)
+
+        print(f"Successfully loaded {len(all_player_advanced)} rows into player_advanced table")
+
+        conn.close()
+    except Exception as e:
+        print(f"Error occurred when loading data: {e}")
+
+def load_player_stat_totals():
+    try:
+        conn = sqlite3.connect('nba_data.db')
+
+        # Read CSV
+        all_player_stat_totals = pd.read_csv('all_player_totals.csv', encoding='utf-8')
+
+        # Drop unwanted columns
+        all_player_stat_totals = all_player_stat_totals.drop('Awards', axis=1, errors='ignore')
+
+        # Rename columns to match table
+        all_player_stat_totals.columns = all_player_stat_totals.columns.str.lower().str.replace('%', '_pct').str.replace(
+            '3', 'three_').str.replace('2', 'two_')
+
+        # Load into database
+        all_player_stat_totals.to_sql('player_stat_totals', conn, if_exists='replace', index=False)
+
+        print(f"Successfully loaded {len(all_player_stat_totals)} rows into player_stat_totals table")
+    except Exception as e:
+        print(f"Error inserting data: {e}")
+
+
+# need team totals
 
 
 def main():
@@ -190,31 +237,39 @@ def main():
     end = 2025
 
     # Check what's already in the database
-    conn = sqlite3.connect('nba_data.db')
-    cursor = conn.cursor()
-    cursor.execute("SELECT name FROM sqlite_master WHERE type='table';")
-    existing_tables = [table[0] for table in cursor.fetchall()]
-
-    if 'player_stats' in existing_tables:
-        cursor.execute("SELECT COUNT(DISTINCT PLAYER) FROM player_stats;")
-        unique_players = cursor.fetchone()[0]
-        cursor.execute("SELECT COUNT(*) FROM player_stats;")
-        total_rows = cursor.fetchone()[0]
-        print(f"Player stats: {unique_players} unique players, {total_rows} total rows")
-    else:
-        print("No player_stats table found yet")
-
-    conn.close()
+    # conn = sqlite3.connect('nba_data.db')
+    # cursor = conn.cursor()
+    # cursor.execute("SELECT name FROM sqlite_master WHERE type='table';")
+    # existing_tables = [table[0] for table in cursor.fetchall()]
     #
-    # # Determine which seasons to scrape
-    team_seasons_done = [int(t.replace('team_data_', '')) for t in existing_tables if t.startswith('team_data_')]
-
-    print(f"Existing tables: {existing_tables}")
-    print(f"Team seasons already scraped: {sorted(team_seasons_done)}")
-
-    scrape_team_data(start=2023, end=2023)
+    # if 'player_stats' in existing_tables:
+    #     cursor.execute("SELECT COUNT(DISTINCT PLAYER) FROM player_stats;")
+    #     unique_players = cursor.fetchone()[0]
+    #     cursor.execute("SELECT COUNT(*) FROM player_stats;")
+    #     total_rows = cursor.fetchone()[0]
+    #     print(f"Player stats: {unique_players} unique players, {total_rows} total rows")
+    # else:
+    #     print("No player_stats table found yet")
+    #
+    # conn.close()
+    # #
+    # # # Determine which seasons to scrape
+    # team_seasons_done = [int(t.replace('team_data_', '')) for t in existing_tables if t.startswith('team_data_')]
+    #
+    # print(f"Existing tables: {existing_tables}")
+    # print(f"Team seasons already scraped: {sorted(team_seasons_done)}")
+    #
+    # scrape_team_data(start=2023, end=2023)
     # scrape_player_data(start=2015, end=2015)  # Player data scraping (does not work yet)
-    load_player_data()
+    # load_player_data()
+    load_player_adv_data()
+    load_player_stat_totals()
+    # conn = sqlite3.connect('nba_data.db')
+    # cur = conn.cursor()
+    # cur.execute("SELECT * FROM player_advanced LIMIT 5;")
+    # rows = cur.fetchall()
+    # for row in rows:
+    #     print(row)
 
 
 if __name__ == "__main__":
