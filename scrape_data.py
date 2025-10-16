@@ -56,7 +56,8 @@ def scrape_team_data(start: int = 2015, end: int = 2025):
 
                 # drop unwanted cols from the data
                 opp_team_stats_df = opp_team_stats_df.drop(['OPP_G', 'OPP_MP'], axis=1, errors='ignore')
-                team_misc_stats_df = team_misc_stats_df.drop(['Arena', 'Attendance', 'eFG%', 'TOV%', 'FT/FGA'], axis=1, errors='ignore')
+                team_misc_stats_df = team_misc_stats_df.drop(['Arena', 'Attendance', 'eFG%', 'TOV%', 'FT/FGA'], axis=1,
+                                                             errors='ignore')
 
                 merged = pd.concat(
                     [team_stats_df, team_misc_stats_df, opp_team_stats_df.add_prefix("opp_")],
@@ -165,24 +166,23 @@ def load_player_data():
         # Read CSV
         all_player_data = pd.read_csv('all_player_data.csv', encoding='utf-8')
 
-
         # Drop unwanted columns
         all_player_data = all_player_data.drop(['Awards', 'Player-addition'], axis=1, errors='ignore')
 
-
         # Rename columns to match table
-        all_player_data.columns = all_player_data.columns.str.lower().str.replace('%', '_pct').str.replace('3', 'three_').str.replace('2', 'two_')
-
+        all_player_data.columns = all_player_data.columns.str.lower().str.replace('%', '_pct').str.replace('3',
+                                                                                                           'three_').str.replace(
+            '2', 'two_')
 
         # Load into database
         all_player_data.to_sql('player_data', conn, if_exists='replace', index=False)
-
 
         print(f"Successfully loaded {len(all_player_data)} rows into player_data table")
 
         conn.close()
     except Exception as e:
         print(f"Error occurred when loading data: {e}")
+
 
 def load_player_adv_data():
     try:
@@ -196,7 +196,7 @@ def load_player_adv_data():
 
         # Rename columns to match table
         all_player_advanced.columns = all_player_advanced.columns.str.lower().str.replace('%', '_pct').str.replace(
-                '3', 'three_').str.replace('2', 'two_')
+            '3', 'three_').str.replace('2', 'two_')
 
         # Load into database
         all_player_advanced.to_sql('player_advanced', conn, if_exists='replace', index=False)
@@ -206,6 +206,7 @@ def load_player_adv_data():
         conn.close()
     except Exception as e:
         print(f"Error occurred when loading data: {e}")
+
 
 def load_player_stat_totals():
     try:
@@ -218,7 +219,8 @@ def load_player_stat_totals():
         all_player_stat_totals = all_player_stat_totals.drop('Awards', axis=1, errors='ignore')
 
         # Rename columns to match table
-        all_player_stat_totals.columns = all_player_stat_totals.columns.str.lower().str.replace('%', '_pct').str.replace(
+        all_player_stat_totals.columns = all_player_stat_totals.columns.str.lower().str.replace('%',
+                                                                                                '_pct').str.replace(
             '3', 'three_').str.replace('2', 'two_')
 
         # Load into database
@@ -229,7 +231,31 @@ def load_player_stat_totals():
         print(f"Error inserting data: {e}")
 
 
-# need team totals
+def load_team_opp_totals():
+    try:
+        conn = sqlite3.connect('nba_data.db')
+        all_opp_stat_totals = pd.read_csv('all_opp_team_totals.csv')
+        all_opp_stat_totals.to_sql('all_opp_team_totals', conn, if_exists='replace', index=False)
+        print(f"successfully loaded {len(all_opp_stat_totals)} rows into all_opp_team_totals table")
+    except Exception as e:
+        print(f"error inserting data: {e}")
+
+
+# simple method to drop the old name
+def drop_incorrect():
+    try:
+        conn = sqlite3.connect('nba_data.db')
+        cur = conn.cursor()
+        cur.execute("""
+            DROP TABLE "all_opp_team_totals.csv";
+        """)
+        print(f"successfully dropped!")
+    except sqlite3.OperationalError as se:
+        print(f"sqlite operation failed: {se}")
+    except Exception as e:
+        print(f"error: {e}")
+
+
 
 
 def main():
@@ -262,8 +288,10 @@ def main():
     # scrape_team_data(start=2023, end=2023)
     # scrape_player_data(start=2015, end=2015)  # Player data scraping (does not work yet)
     # load_player_data()
-    load_player_adv_data()
-    load_player_stat_totals()
+    # load_player_adv_data()
+    # load_player_stat_totals()
+    # load_team_opp_totals()
+    drop_incorrect()
     # conn = sqlite3.connect('nba_data.db')
     # cur = conn.cursor()
     # cur.execute("SELECT * FROM player_advanced LIMIT 5;")
