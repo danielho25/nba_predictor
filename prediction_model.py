@@ -7,173 +7,68 @@ from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier, plot_importance
 from sklearn.metrics import accuracy_score, f1_score, confusion_matrix, classification_report
 
+from scrape_data import (
+    clean_team_pg_data,
+    clean_team_total_data,
+    clean_team_adv_data,
+    clean_team_opp_totals,
+    clean_player_data,
+    clean_advanced_data,
+    clean_player_totals_data
+)
+
 
 class Features:
-    def __init__(self, team_data: pd.DataFrame = None, player_data: pd.DataFrame = None):
-        self.team_data = team_data.copy()
-        self.player_data = player_data.copy()
-        if isinstance(player_data, pd.DataFrame):
-            self.features = None
-
-    def ensure_numeric(self, df=pd.DataFrame):
-        """
-        helper method to convert all data cols to numeric type
-        :param df: dataframe of values
-        :return: cleaned df of all numeric
-        """
-        df = df.apply(pd.to_numeric, errors='ignore')
-        for col in df.columns:
-            if df[col].dtype == 'object':
-                df[col] = pd.to_numeric(df[col], errors='coerce')
-        return df
-
-    def clean_team_pg_data(self):
-        team_pg_data = []
-        with sqlite3.connect('nba_data.db') as self.conn:
-            df = pd.read_sql_query("SELECT * from all_team_pg_data", self.conn)
-            df.columns = df.columns.str.lower()
-            team_pg_data.append(df)
-            print(f"loaded {len(df)} rows")
-
-        combined_team_pg_data = pd.concat(team_pg_data, ignore_index=True)
-        return self.ensure_numeric(combined_team_pg_data)
-
-    def clean_team_total_data(self):
-        team_total_data = []
-        with sqlite3.connect('nba_data.db') as self.conn:
-            df = pd.read_sql_query("SELECT * FROM all_team_pg_data", self.conn)
-            wl = pd.read_sql_query("SELECT w, l, [w/l%], team FROM all_standings", self.conn)
-            df = pd.merge(df, wl, on='team', how='left')
-            df['g'] = df['w'] + df['l']
-
-            # add champions column
-            champions = {
-                2015: "GSW", 2016: "CLE", 2017: "GSW", 2018: "GSW", 2019: "TOR", 2020: "LAL",
-                2021: "MIL", 2022: "GSW", 2023: "DEN", 2024: "BOS", 2025: "OKC"
-            }
-
-            df.columns = df.columns.str.lower()
-
-            if 'season' not in df.columns:
-                raise ValueError("Expected a 'season' column in all_team_pg_data")
-
-            df['champion_team'] = df['season'].map(champions)
-            df['champion'] = (df['team'] == df['champion_team']).astype(int)
-
-            team_total_data.append(df)
-            print(f"loaded {len(df)} rows")
-
-        combined_team_total_data = pd.concat(team_total_data, ignore_index=True)
-        return self.ensure_numeric(combined_team_total_data)
-
-    def clean_team_adv_data(self):
-        team_adv_data = []
-        with sqlite3.connect('nba_data.db') as self.conn:
-            df = pd.read_sql_query("SELECT * from all_team_adv_data", self.conn)
-            df.columns = df.columns.str.lower()
-            team_adv_data.append(df)
-            print(f"loaded {len(df)} rows")
-
-        combined_team_adv_data = pd.concat(team_adv_data, ignore_index=True)
-        return self.ensure_numeric(combined_team_adv_data)
-
-    def clean_team_opp_totals(self):
-        all_team_opp_totals = []
-        with sqlite3.connect("nba_data.db") as self.conn:
-            df = pd.read_sql_query("SELECT * from all_opp_team_totals", self.conn)
-            df.columns = df.columns.str.lower()
-            all_team_opp_totals.append(df)
-            print(f"loaded {len(df)} rows from all_opp_team_totals")
-
-        combined_opp_totals = pd.concat(all_team_opp_totals, ignore_index=True)
-        return self.ensure_numeric(combined_opp_totals)
-
-    def clean_player_data(self):
-        all_players = []
-        with sqlite3.connect("nba_data.db") as self.conn:
-            df = pd.read_sql_query("SELECT * from player_data", self.conn)
-            df.columns = df.columns.str.lower()
-            # cleaned_df = df.drop('player_additional', axis=1)
-            all_players.append(df)
-            print(f"loaded {len(df)} rows")
-
-        combined_players = pd.concat(all_players, ignore_index=True)
-        return self.ensure_numeric(combined_players)
-
-    def clean_advanced_data(self):
-        all_players_adv = []
-        with sqlite3.connect("nba_data.db") as self.conn:
-            df = pd.read_sql_query("SELECT * from player_advanced", self.conn)
-            df.columns = df.columns.str.lower()
-            # cleaned_df = df.drop('player_additional', axis=1)
-            all_players_adv.append(df)
-            print(f"loaded {len(df)} rows from player_advanced")
-
-        combined_adv = pd.concat(all_players_adv, ignore_index=True)
-        return self.ensure_numeric(combined_adv)
-
-    def clean_player_totals_data(self):
-        all_player_totals = []
-        with sqlite3.connect("nba_data.db") as self.conn:
-            df = pd.read_sql_query("SELECT * from player_stat_totals", self.conn)
-            df.columns = df.columns.str.lower()
-            # cleaned_df = df.drop('player_additional', axis=1)
-
-            # add seasons
-
-            all_player_totals.append(df)
-            print(f"loaded {len(df)} rows from player_advanced")
-
-        combined_totals = pd.concat(all_player_totals, ignore_index=True)
-        self.conn.close()
-
-        return self.ensure_numeric(combined_totals)
-
+    # moved cleaning methods to scrape_data.py
     def engineer_team_features(self):
         """engineer features for the team section"""
-        team_totals = self.clean_team_total_data()
-        opp_teams_df = self.clean_team_opp_totals()
-        team_adv_data = self.clean_team_adv_data()
+        team_totals = clean_team_total_data()
+        opp_teams_df = clean_team_opp_totals()
+        team_adv_data = clean_team_adv_data()
 
         team_train_data = pd.DataFrame()
 
-        # set team col and season
+        # Set team and season identifiers
         team_train_data['team'] = team_totals['team']
         team_train_data['season'] = team_totals['season']
+        team_train_data['is_champion'] = team_totals['champion']
 
-        # set champion col
-        team_train_data['is_champion'] = team_totals['champion_team']
+        # Calculate possessions
+        team_train_data['possessions'] = (
+                team_totals['fga'] - team_totals['orb'] +
+                team_totals['tov'] + (0.44 * team_totals['fta'])
+        )
+        team_train_data['opp_pos'] = (
+                opp_teams_df['fga'] - opp_teams_df['orb'] +
+                opp_teams_df['tov'] + (0.44 * opp_teams_df['fta'])
+        )
 
-
-        # note: margin of victory (MOV), SOS (strength of schedule), and SRS (combo of mov, sos) are already calculated
-
-        # calc net_rtg, OER, DER
+        # Calculate efficiency ratings
         team_train_data['net_rtg'] = team_adv_data['ortg'] - team_adv_data['drtg']
-        team_train_data['possessions'] = team_totals['fga'] - team_totals['orb'] + team_totals['tov'] + (0.44 * team_totals['fta'])
-        team_train_data['opp_pos'] = opp_teams_df['fga'] - opp_teams_df['orb'] + opp_teams_df['tov'] + (
-                0.44 * opp_teams_df['fta'])
         team_train_data['off_eff'] = 100 * (team_totals['pts'] / team_train_data['possessions'])
         team_train_data['def_eff'] = 100 * (opp_teams_df['pts'] / team_train_data['opp_pos'])
 
-        # get other team features
-        team_train_data['mov'] = team_adv_data['mov']
-        team_train_data['sos'] = team_adv_data['sos']
-        team_train_data['srs'] = team_adv_data['srs']
-        team_train_data['ortg'] = team_adv_data['ortg']
-        team_train_data['drtg'] = team_adv_data['drtg']
-        team_train_data['nrtg'] = team_adv_data['nrtg']
+        # Get other team features from advanced stats
+        # team_train_data['mov'] = team_adv_data['mov']
+        # team_train_data['sos'] = team_adv_data['sos']
+        # team_train_data['srs'] = team_adv_data['srs']
+        # team_train_data['ortg'] = team_adv_data['ortg']
+        # team_train_data['drtg'] = team_adv_data['drtg']
+        # team_train_data['nrtg'] = team_adv_data['nrtg']
         team_train_data['pace'] = team_adv_data['pace']
         team_train_data['ts%'] = team_adv_data['ts%']
         team_train_data['efg%'] = team_adv_data['efg%']
         team_train_data['tov%'] = team_adv_data['tov%']
 
-        return self.ensure_numeric(team_train_data)
+        print(f"✓ Engineered {len(team_train_data.columns)} team features")
+        print(f"✓ Dataset shape: {team_train_data.shape}\n")
+
+        return team_train_data
 
     def compute_player_ortg(self, include_floor_pct=False):
-        player_totals = self.clean_player_totals_data()
-        team_totals = self.clean_team_total_data()  # needed for calculations for player ORTG
-        team_opp_totals = self.clean_team_opp_totals()
-
+        player_totals = clean_player_totals_data()
+        team_totals = clean_team_total_data()  # needed for calculations for player ORTG
+        team_opp_totals = clean_team_opp_totals()
 
         # Player offensive rating: https://www.basketball-reference.com/about/ratings.html
 
@@ -208,7 +103,7 @@ class Features:
 
         # Team play percentage
         team_play_pct = team_scoring_poss / (
-               team_totals['fga'] + team_totals['fta'] * 0.4 + team_totals['tov'])
+                team_totals['fga'] + team_totals['fta'] * 0.4 + team_totals['tov'])
 
         # Team offensive rebound weight
         team_orb_weight = ((1 - team_orb_pct) * team_play_pct) / (
@@ -274,11 +169,10 @@ class Features:
             return player_ortg
 
     def compute_player_defrtg(self):
-        player_totals = self.clean_player_totals_data()
-        team_totals = self.clean_team_total_data()  # needed for calculations for player ORTG
-        team_opp_totals = self.clean_team_opp_totals()
-        team_adv = self.clean_team_adv_data()
-
+        player_totals = clean_player_totals_data()
+        team_totals = clean_team_total_data()  # needed for calculations for player ORTG
+        team_opp_totals = clean_team_opp_totals()
+        team_adv = clean_team_adv_data()
 
         dfg_pct = team_opp_totals['fg'] / team_opp_totals['fga']
         dor_pct = team_opp_totals['orb'] / (team_opp_totals['orb'] + team_opp_totals['drb'])
@@ -289,8 +183,10 @@ class Features:
         stops1 = player_totals['stl'] + player_totals['blk'] * FMwt * (1 - 1.07 * dor_pct) + player_totals['drb'] * (
                 1 - FMwt)
 
-        stops2 = (((team_opp_totals['fga'] - team_opp_totals['fg'] - team_opp_totals['blk']) / team_opp_totals['mp']) * FMwt
-                  * (1 - 1.07 * dor_pct) + ((team_opp_totals['tov'] - team_opp_totals['stl']) / team_opp_totals['mp'])) * \
+        stops2 = (((team_opp_totals['fga'] - team_opp_totals['fg'] - team_opp_totals['blk']) / team_opp_totals[
+            'mp']) * FMwt
+                  * (1 - 1.07 * dor_pct) + (
+                          (team_opp_totals['tov'] - team_opp_totals['stl']) / team_opp_totals['mp'])) * \
                  player_totals['mp'] \
                  + (player_totals['pf'] / team_opp_totals['pf']) * 0.4 * team_opp_totals['fta'] * (
                          1 - (team_opp_totals['ft'] / team_opp_totals['fta'])) ** 2
@@ -325,10 +221,10 @@ class Features:
         Engineer player offensive rating, defensive rating, and other advanced features
         :return: DataFrame with engineered player features
         """
-        player_advanced = self.clean_advanced_data()
-        player_totals = self.clean_player_totals_data()
-        team_totals = self.clean_team_total_data()
-        team_opp_totals = self.clean_team_opp_totals()
+        player_advanced = clean_advanced_data()
+        player_totals = clean_player_totals_data()
+        team_totals = clean_team_total_data()
+        team_opp_totals = clean_team_opp_totals()
 
         # Compute offensive and defensive ratings
         print("Computing player offensive ratings...")
@@ -459,162 +355,184 @@ class Features:
         # define the aggregation metrics of player data
         agg_dict = {
             # Offensive metrics
-            'player_ortg': ['mean', 'max', 'std'],
-            'pts': ['sum', 'mean', 'max'],
-            'fg': ['sum', 'mean'],
-            'fga': ['sum', 'mean'],
-            'three_p': ['sum', 'mean', 'max'],
-            'three_pa': ['sum', 'mean'],
-            'ft': ['sum', 'mean'],
-            'fta': ['sum', 'mean'],
-            'ts_pct': ['mean', 'max'],
-            'efg_pct': ['mean', 'max'],
-            'usg_rate': ['mean', 'max'],
-            'floor_pct': ['mean', 'max'],
+            'player_ortg': ['mean', 'std'],
+            'pts': ['mean', 'std'],
+            'ts_pct': ['mean', 'std'],
+            'efg_pct': ['mean', 'std'],
+            'usg_rate': ['mean', 'std'],
+            'floor_pct': ['mean', 'std'],
 
             # Playmaking
-            'ast': ['sum', 'mean', 'max'],
-            'ast_pct': ['mean', 'max'],
-            'ast_to_ratio': ['mean', 'max'],
+            'ast': ['mean', 'std'],
+            'ast_pct': ['mean', 'std'],
+            'ast_to_ratio': ['mean', 'std'],
 
             # Rebounding
-            'trb': ['sum', 'mean', 'max'],
-            'orb': ['sum', 'mean'],
-            'drb': ['sum', 'mean'],
-            'trb_pct': ['mean', 'max'],
-            'orb_pct': ['mean', 'max'],
-            'drb_pct': ['mean', 'max'],
+            'trb': ['mean', 'std'],
+            'trb_pct': ['mean', 'std'],
+            'orb_pct': ['mean', 'std'],
+            'drb_pct': ['mean', 'std'],
 
             # Defense
-            'player_drtg': ['mean', 'min', 'std'],
-            'stl': ['sum', 'mean', 'max'],
-            'blk': ['sum', 'mean', 'max'],
-            'stl_pct': ['mean', 'max'],
-            'blk_pct': ['mean', 'max'],
+            'player_drtg': ['mean', 'std'],
+            'stl': ['mean', 'std'],
+            'blk': ['mean', 'std'],
+            'stl_pct': ['mean', 'std'],
+            'blk_pct': ['mean', 'std'],
 
             # Efficiency
-            'player_net_rtg': ['mean', 'max', 'std'],
-            'pts_per_poss': ['mean', 'max'],
-            'game_score': ['mean', 'max', 'sum'],
-            'simple_per': ['mean', 'max'],
+            'player_net_rtg': ['mean', 'std'],
+            'pts_per_poss': ['mean'],
+            'game_score': ['mean', 'std'],
 
             # Per 36 stats
-            'pts_per_36': ['mean', 'max'],
-            'ast_per_36': ['mean', 'max'],
-            'trb_per_36': ['mean', 'max'],
+            'pts_per_36': ['mean', 'std'],
+            'ast_per_36': ['mean', 'std'],
+            'trb_per_36': ['mean', 'std'],
 
             # Negative stats
-            'tov': ['sum', 'mean'],
-            'tov_pct': ['mean', 'min'],
-            'pf': ['sum', 'mean'],
+            'tov': ['mean'],
+            'tov_pct': ['mean'],
+            'pf': ['mean'],
 
             # Minutes and games
-            'mp': ['sum', 'mean', 'max'],
+            'mp': ['sum', 'mean', 'std'],
             'g': ['sum', 'mean'],
         }
 
         if players_df is None:
             players_df = self.engineer_player_features()
 
-        # Only aggregate columns that exist in the dataframe
         agg_dict_filtered = {k: v for k, v in agg_dict.items() if k in players_df.columns}
 
-        # Group by team and season
         player_agg = players_df.groupby(['team', 'season']).agg(agg_dict_filtered)
-
-        # Flatten multi-level columns
         player_agg.columns = ['_'.join(col).strip() for col in player_agg.columns]
-
-        # Reset index to make team and season regular columns
         player_agg = player_agg.reset_index()
 
-        # Add prefix to distinguish player aggregate features
         rename_cols = {col: f'player_{col}' for col in player_agg.columns if col not in ['team', 'season']}
         player_agg.rename(columns=rename_cols, inplace=True)
 
-        # Calculate additional aggregate metrics
-        # Top player contribution (percentage of team points from top scorer)
-        if 'player_pts_max' in player_agg.columns and 'player_pts_sum' in player_agg.columns:
-            player_agg['player_top_scorer_contribution'] = player_agg['player_pts_max'] / player_agg['player_pts_sum']
-
-        # Depth metric (number of players with significant minutes)
+        # Depth metric
         if 'player_mp_sum' in player_agg.columns and 'player_mp_mean' in player_agg.columns:
             player_agg['player_rotation_depth'] = player_agg['player_mp_sum'] / player_agg['player_mp_mean']
+
+        # Distribution metric
+        if 'player_pts_std' in player_agg.columns:
+            player_agg['player_scoring_balance'] = 1 / (1 + player_agg['player_pts_std'])
 
         print(f"Aggregated player stats: {player_agg.shape}")
 
         return player_agg
 
-    def prepare_data(self, target_col='is_champion', test_size=0.2, random_seed=42):
+    def prepare_data(self, target_col='is_champion', test_size=0.2, random_seed=42, time_based_split=True,
+                     train_end_year=2020, test_start_year=2021):
         """
-        prepare data for model training
-        :param target_col: the target variable (championship)
-        :param test_size: portion of data for testing (default)
-        :param random_seed: random seed for testing model
-        :return: data for the model to use in train test split
+        Prepare data for model training
+        Combines team and player features, handles missing values, scales features
         """
+        print('training model...')
+
         tdf = self.engineer_team_features()
         pdf = self.engineer_player_features()
         agg_df = self.aggregate_data(pdf)
 
-
-        # merge
+        # Merge team and player data
         all_data = tdf.merge(agg_df, on=['team', 'season'], how='left')
-        all_data[target_col] = all_data[target_col].fillna(0)
+        print(f"Merged df shape: {all_data.shape}")
 
-        exclude_cols = [
-            target_col, 'team', 'season', 'TEAM', 'W', 'L']
 
+        # Define columns to exclude from features
+        exclude_cols = [target_col, 'team', 'season']
         feature_col = [col for col in all_data.columns if col not in exclude_cols]
-
         X = all_data[feature_col].select_dtypes(include=[float, int])
         y = all_data[target_col]
+        # split data on time based values
+        seasons = all_data['season']
 
         # Handle infinite and NaN values
-        X = X.replace([float('inf'), float('-inf')], float('nan'))
-        X = X.fillna(0)
+        X = X.replace([float('inf'), float('-inf')], float('nan')).fillna(0)
 
-        # Split data
-        print(f"\nSplitting data: {len(X)} samples, {len(feature_col)} features")
-        X_train, X_test, y_train, y_test = train_test_split(
-            X, y, test_size=test_size, random_state=random_seed, stratify=y
-        )
+        available_seasons = sorted(seasons.unique())
+        latest_season = max(available_seasons)
+        if train_end_year is None:
+            train_end_year = latest_season - 1
+        if test_start_year is None:
+            test_start_year = latest_season
 
-        # Scale features
-        print("Scaling features...")
+        print(f"\nAvailable seasons: {available_seasons}")
+        print(f"Training seasons ≤ {train_end_year}")
+        print(f"Testing season(s) ≥ {test_start_year}")
+
+        # use last 5 seasons to split test and train data
+        if time_based_split:
+            train_mask = seasons <= train_end_year
+            test_mask = seasons >= test_start_year
+
+            X_train = X[train_mask]
+            X_test = X[test_mask]
+            y_train = y[train_mask]
+            y_test = y[test_mask]
+
+            train_seasons = sorted(seasons[train_mask].unique())
+            test_seasons = sorted(seasons[test_mask].unique())
+
+            print(f"\nTime-based split:")
+            print(f"Train years: {train_seasons[0]}-{train_seasons[-1]} ({len(train_seasons)} seasons)")
+            print(f"Test years: {test_seasons[0]}-{test_seasons[-1]} ({len(test_seasons)} seasons)")
+            print(f"Train samples: {len(X_train)}")
+            print(f"Test samples: {len(X_test)}")
+        else:
+            print("using stratefied split")
+            # Stratified split
+            X_train, X_test, y_train, y_test = train_test_split(
+                X, y, test_size=test_size, random_state=random_seed, stratify=y
+            )
+
+        print("\nScaling features...")
         scaler = StandardScaler()
-        X_train_scaled = scaler.fit_transform(X_train)
-        X_test_scaled = scaler.transform(X_test)
-
-        feature_names = X_train.columns.tolist()
-
-        # Convert back to DataFrames to preserve feature names
-        X_train_scaled = pd.DataFrame(X_train_scaled, columns=X_train.columns, index=X_train.index)
-        X_test_scaled = pd.DataFrame(X_test_scaled, columns=X_test.columns, index=X_test.index)
+        X_train_scaled = pd.DataFrame(
+            scaler.fit_transform(X_train),
+            columns=X_train.columns,
+            index=X_train.index
+        )
+        X_test_scaled = pd.DataFrame(
+            scaler.transform(X_test),
+            columns=X_test.columns,
+            index=X_test.index
+        )
 
         print(f"\nTraining set: {X_train_scaled.shape}")
         print(f"Test set: {X_test_scaled.shape}")
         print(f"Class distribution - Train: {y_train.value_counts().to_dict()}")
-        print(f"Class distribution - Test: {y_test.value_counts().to_dict()}")
+        print(f"Class distribution - Test: {y_test.value_counts().to_dict()}\n")
+        print(f"Feature count: {len(feature_col)}\n")
 
-        return X_train_scaled, X_test_scaled, y_train, y_test, scaler, feature_names
+        return X_train_scaled, X_test_scaled, y_train, y_test, feature_col, scaler
 
     def train_model(self, X_train, X_test, y_train, y_test, feature_names):
         """
-        train and evaluate xgboost performance
-        :param X_train: array of features
-        :param X_test: array of features
-        :param y_train: training and test labels
-        :param y_test: training and test labels
-        :param feature_names: name of features list
-        :return: trained xgboost trees model
+        Train and evaluate XGBoost model for championship prediction
+
+        Args:
+            X_train, X_test: Training and test feature matrices
+            y_train, y_test: Training and test labels
+            feature_names: List of feature names
+
+        Returns:
+            Tuple of (trained_model, metrics_dict)
         """
+        print("=" * 60)
+        print("MODEL TRAINING")
+        print("=" * 60 + "\n")
 
-        print("Model Training Started...")
+        # Handle class imbalance
+        if y_train.sum() == 0:
+            print(f"warning: no positive values found")
+            scale = 1.0
+        else:
+            scale = (len(y_train) - y_train.sum()) / y_train.sum()
 
-        # handle class imbalance (1 championship col to 29 other non champs)
-        scale = (len(y_train) - y_train.sum()) / y_train.sum()
-        print(f"\nClass imbalance ratio: {scale:.2f}")
+        print(f"Class imbalance ratio: {scale: .2f}\n")
 
         model = XGBClassifier(
             n_estimators=200,
@@ -629,28 +547,28 @@ class Features:
             early_stopping_rounds=20
         )
 
-        # set training data
+        # Set evaluation data
         eval_set = [(X_train, y_train), (X_test, y_test)]
 
-        # model training:
-        print(f"model training started...")
+        # Train model
+        print("Training model...")
         start_time = time.time()
         model.fit(
             X_train, y_train,
             eval_set=eval_set,
             verbose=10
         )
-        training_time = time.time()
-        print("Training Completed!")
+        training_time = time.time() - start_time
+        print("\n✓ Training completed!\n")
 
-        # predicitons:
+        # Predictions
         y_pred = model.predict(X_test)
         y_pred_prob = model.predict_proba(X_test)[:, 1]
 
-        confidence_rate = accuracy_score(y_test, y_pred)
+        accuracy = accuracy_score(y_test, y_pred)
         f1 = f1_score(y_test, y_pred)
 
-        print(f"\nAccuracy: {confidence_rate:.4f}")
+        print(f"Accuracy: {accuracy:.4f}")
         print(f"F1 Score: {f1:.4f}")
 
         print("\nConfusion Matrix:")
@@ -664,56 +582,123 @@ class Features:
                 zero_division=0
             ))
         except ValueError:
-            print("⚠️ Only one class present in y_test or y_pred — skipping detailed classification report.")
+            print("Only one class present - skipping detailed classification report")
 
         # Feature importance
-        print("\n" + "=" * 80)
+        print("\n" + "=" * 60)
         print("TOP 20 MOST IMPORTANT FEATURES")
-        print("=" * 80)
+        print("=" * 60)
 
         feature_importance = pd.DataFrame({
             'feature': feature_names,
             'importance': model.feature_importances_
         }).sort_values('importance', ascending=False)
 
-        print(feature_importance.head(20))
-
-        # Plot feature importance
-        try:
-            import matplotlib.pyplot as plt
-            plt.figure(figsize=(10, 8))
-            plot_importance(model, max_num_features=20, height=0.5)
-            plt.title('Top 20 Feature Importances')
-            plt.tight_layout()
-            plt.savefig('feature_importance.png', dpi=300, bbox_inches='tight')
-            print("\nFeature importance plot saved as 'feature_importance.png'")
-        except Exception as e:
-            print(f"\nCould not plot feature importance: {e}")
+        print(feature_importance.head(20).to_string(index=False))
 
         return model, {
-            'accuracy': confidence_rate,
+            'accuracy': accuracy,
             'f1_score': f1,
             'feature_importance': feature_importance,
             'training_time': training_time
         }
 
+    def predict_outcomes(self, model, scaler, feature_names, season=2025, n=10,
+                         use_partial_season_data=False):
+        print("predicting top 10 possible champions:")
+
+        print(f"Step 1: Engineering features for {season} season...")
+        tdf = self.engineer_team_features()
+        pdf = self.engineer_player_features()
+        agg_df = self.aggregate_data(pdf)
+
+        # Merge team and player data
+        all_data = tdf.merge(agg_df, on=['team', 'season'], how='left')
+
+        # Filter for the target season
+        season_data = all_data[all_data['season'] == season].copy()
+
+        if season_data.empty:
+            print(f"no data available for season {season}")
+            return
+
+        print(f"num rows for {season}: {season_data.shape[0]}")
+
+        team_names = season_data['team'].values
+        excluded_cols = ['is_champion', 'team', 'season']
+        available_features = [col for col in season_data.columns if col not in excluded_cols]
+
+        missing_features = set(feature_names) - set(available_features)
+        if missing_features:
+            print(f"missing features: {missing_features}")
+            # set missing to 0
+            for f in missing_features:
+                season_data[f] = 0
+
+        X_predict = season_data[feature_names].copy()
+
+        X_predict = X_predict.replace([float('inf'), float('-inf')], float('nan'))
+        X_predict = X_predict.fillna(0)
+
+        print(f"prepared {len(feature_names)} features for prediction")
+
+        # scale predictions
+        Xp_scaled = scaler.transform(X_predict)
+        Xp_scaled = pd.DataFrame(Xp_scaled, columns=feature_names)
+
+        # make a prediction
+        prob = model.predict_proba(Xp_scaled)[:, 1]
+        prediction = model.predict(Xp_scaled)
+        results = pd.DataFrame({
+            'Rank': range(1, len(team_names) + 1),
+            'Team': team_names,
+            'Championship_Probability': prob,
+            'pc': prediction
+        })
+
+        results = results.sort_values('Championship_Probability', ascending=False)
+        results['Rank'] = range(1, len(results) + 1)
+        results['prob'] = (results['Championship_Probability'] * 100).round(2)
+
+        # display results
+        print(f"top {n} contenders for {season} season: ")
+        top_teams = results.head(n)
+        for i, row in top_teams.iterrows():
+            champ = '[pc]' if row['pc'] == 1 else ''
+            print(f"{row['Rank']:2d}. {row['Team']:30s} {row['prob']:6.2f}% {champ}")
+
+        print(f"\nPrediction Summary:")
+        print(f"  Total teams analyzed: {len(results)}")
+        print(f"  Teams with >10% chance: {len(results[results['prob'] > 10])}")
+        print(f"  Teams with >5% chance: {len(results[results['prob'] > 5])}")
+        print(f"  Highest probability: {results['prob'].max():.2f}%")
+        print(f"  Lowest probability: {results['prob'].min():.2f}%")
+        print(f"  Mean probability: {results['prob'].mean():.2f}%")
+
+        # Show probability distribution
+        print(f"\nProbability Distribution:")
+        print(f"  >20%: {len(results[results['prob'] > 20])} teams")
+        print(f"  10-20%: {len(results[(results['prob'] >= 10) & (results['prob'] <= 20)])} teams")
+        print(f"  5-10%: {len(results[(results['prob'] >= 5) & (results['prob'] < 10)])} teams")
+        print(f"  <5%: {len(results[results['prob'] < 5])} teams")
+
+        return results
+
 
 if __name__ == "__main__":
-    # Initialize with empty dataframes (not used for this test)
-    features = Features(team_data=pd.DataFrame(), player_data=pd.DataFrame())
+    print("NBA CHAMPIONSHIP PREDICTION MODEL")
 
-    # Engineer team features
-    print("Loading and engineering team features...")
-    teams_df = features.engineer_team_features()
-
-    features = Features(team_data=pd.DataFrame(), player_data=pd.DataFrame())
+    # Initialize Features class
+    features = Features()
 
     # Prepare data for XGBoost
-    print("Preparing data for XGBoost...")
     X_train, X_test, y_train, y_test, feature_names, scaler = features.prepare_data(
         target_col='is_champion',
         test_size=0.2,
-        random_seed=42
+        random_seed=42,
+        time_based_split=True,
+        train_end_year=2020,  # Train on 2015-2020
+        test_start_year=2021
     )
 
     # Train model
@@ -721,12 +706,25 @@ if __name__ == "__main__":
         X_train, X_test, y_train, y_test, feature_names
     )
 
-    # results
-    print("Model Predictions:")
-    print(f"\nAccuracy: {metrics['accuracy']:.4f}")
-    print(f"F1 Score: {metrics['f1_score']:.4f}")
-    print(f"Training Time: {metrics['training_time']:.2f} seconds")
+    # Display results
+    print("FINAL RESULTS")
+    print(f"\nAccuracy: {metrics['accuracy']: .4f}")
+    print(f"F1 Score: {metrics['f1_score']: .4f}")
+    print(f"Training Time: {metrics['training_time']: .2f} seconds")
 
-    print("TOP 10 MOST IMPORTANT FEATURES")
-    print(metrics['feature_importance'].head(10).to_string(index=False))
+    print("\n5 most important features for prediction:")
+    print(metrics['feature_importance'].head(5).to_string(index=False))
 
+    print("current season champ predictions:")
+    predictions_2026 = features.predict_outcomes(
+        model=model,
+        scaler=scaler,
+        feature_names=feature_names,
+        season=2024,  # Current season
+        n=10,
+        use_partial_season_data=False
+    )
+
+    if predictions_2026 is not None:
+        print("these predictions are made on 2024-2025 season data and should not be taken seriously")
+        print("any bets or other monetary transactions made on this data will not be allowed")
