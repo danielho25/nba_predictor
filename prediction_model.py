@@ -395,13 +395,10 @@ class Features:
         return X_train_scaled, X_test_scaled, y_train, y_test, feature_cols, scaler
 
     def train_model(self, X_train, X_test, y_train, y_test, feature_names):
-        print("=" * 60)
-        print("MODEL TRAINING")
-        print("=" * 60 + "\n")
 
         # Handle class imbalance (1 champion vs 29 non-champions)
         if y_train.sum() == 0:
-            print("⚠️ Warning: no positive (champion) values found in y_train")
+            print("Warning: no positive (champion) values found in y_train")
             scale = 1.0
         else:
             scale = (len(y_train) - y_train.sum()) / y_train.sum()
@@ -490,7 +487,7 @@ class Features:
 
 
     # predictions
-    def predict_champions(self, model, scaler, feature_names, n=5):
+    def predict_champions(self, model, scaler, feature_names, n=10):
         print("predicitng champion based on team features:")
         team_data = self.engineer_team_features()
         latest_season = team_data['season'].max()
@@ -540,10 +537,9 @@ if __name__ == "__main__":
         test_start_year=2024
     )
 
-    # Train XGBoost or chosen model
     print("Training model...")
     model, metrics = features.train_model(X_train, X_test, y_train, y_test, feature_names)
 
     # predictions
-    top_predictions = features.predict_champions(model, scaler, feature_names, n=5)
+    top_predictions = features.predict_champions(model, scaler, feature_names, n=10)
     print("finished")
