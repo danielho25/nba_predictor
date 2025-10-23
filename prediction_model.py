@@ -1,3 +1,10 @@
+"""
+Copyright (c) 2025 Daniel C Ho
+This code is for educational and non-commercial use only.
+You may use, modify, and share it for learning purposes, but not for commercial use.
+"""
+
+
 import time
 import pandas as pd
 
